@@ -19,6 +19,7 @@ import { Route as AuthenticatedCentrosCustoRouteImport } from './routes/_authent
 import { Route as AuthenticatedComprovantesRouteImport } from './routes/_authenticated/comprovantes'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedFuncionariosRouteImport } from './routes/_authenticated/funcionarios'
+import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedRegistroAlteracoesRouteImport } from './routes/_authenticated/registro-alteracoes'
 import { Route as AuthenticatedVisaoGeralRouteImport } from './routes/_authenticated/visao-geral'
 import { Route as ApiLerBoletimRouteImport } from './routes/api/ler-boletim'
@@ -82,6 +83,13 @@ const AuthenticatedFuncionariosRoute =
   AuthenticatedFuncionariosRouteImport.update({
     id: '/funcionarios',
     path: '/funcionarios',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+
+const AuthenticatedRelatoriosRoute =
+  AuthenticatedRelatoriosRouteImport.update({
+    id: '/relatorios',
+    path: '/relatorios',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedRegistroAlteracoesRoute =
@@ -153,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/comprovantes': typeof AuthenticatedComprovantesRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/funcionarios': typeof AuthenticatedFuncionariosRoute
+  '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/registro-alteracoes': typeof AuthenticatedRegistroAlteracoesRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/ler-boletim': typeof ApiLerBoletimRoute
@@ -175,6 +184,7 @@ export interface FileRoutesByTo {
   '/comprovantes': typeof AuthenticatedComprovantesRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/funcionarios': typeof AuthenticatedFuncionariosRoute
+  '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/registro-alteracoes': typeof AuthenticatedRegistroAlteracoesRoute
   '/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/ler-boletim': typeof ApiLerBoletimRoute
@@ -199,6 +209,7 @@ export interface FileRoutesById {
   '/_authenticated/comprovantes': typeof AuthenticatedComprovantesRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/funcionarios': typeof AuthenticatedFuncionariosRoute
+  '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/registro-alteracoes': typeof AuthenticatedRegistroAlteracoesRoute
   '/_authenticated/visao-geral': typeof AuthenticatedVisaoGeralRoute
   '/api/ler-boletim': typeof ApiLerBoletimRoute
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/comprovantes'
     | '/financeiro'
     | '/funcionarios'
+    | '/relatorios'
     | '/registro-alteracoes'
     | '/visao-geral'
     | '/api/ler-boletim'
@@ -245,6 +257,7 @@ export interface FileRouteTypes {
     | '/comprovantes'
     | '/financeiro'
     | '/funcionarios'
+    | '/relatorios'
     | '/registro-alteracoes'
     | '/visao-geral'
     | '/api/ler-boletim'
@@ -268,6 +281,7 @@ export interface FileRouteTypes {
     | '/_authenticated/comprovantes'
     | '/_authenticated/financeiro'
     | '/_authenticated/funcionarios'
+    | '/_authenticated/relatorios'
     | '/_authenticated/registro-alteracoes'
     | '/_authenticated/visao-geral'
     | '/api/ler-boletim'
@@ -367,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFuncionariosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/relatorios': {
+      id: '/_authenticated/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/registro-alteracoes': {
       id: '/_authenticated/registro-alteracoes'
       path: '/registro-alteracoes'
@@ -453,6 +474,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedComprovantesRoute: typeof AuthenticatedComprovantesRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedFuncionariosRoute: typeof AuthenticatedFuncionariosRoute
+  AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedRegistroAlteracoesRoute: typeof AuthenticatedRegistroAlteracoesRoute
   AuthenticatedVisaoGeralRoute: typeof AuthenticatedVisaoGeralRoute
   AuthenticatedObrasIndexRoute: typeof AuthenticatedObrasIndexRoute
@@ -466,6 +488,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedComprovantesRoute: AuthenticatedComprovantesRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedFuncionariosRoute: AuthenticatedFuncionariosRoute,
+  AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedRegistroAlteracoesRoute: AuthenticatedRegistroAlteracoesRoute,
   AuthenticatedVisaoGeralRoute: AuthenticatedVisaoGeralRoute,
   AuthenticatedObrasIndexRoute: AuthenticatedObrasIndexRoute,
