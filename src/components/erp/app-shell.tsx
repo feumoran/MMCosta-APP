@@ -9,7 +9,7 @@ import { DialogHost } from "@/components/erp/dialogs";
 import logoAsset from "@/assets/mmcosta-logo.png.asset.json";
 
 const nav=[
-  ["Visão geral", "/visao-geral", LayoutDashboard], ["Obras", "/obras", Building2], ["Financeiro", "/financeiro", Banknote], ["Comprovantes", "/comprovantes", ReceiptText], ["Funcionários", "/funcionarios", Users], ["Cadastros", "/cadastros", Settings2],
+  ["Visão geral", "/visao-geral", LayoutDashboard], ["Obras", "/obras", Building2], ["Financeiro", "/financeiro", Banknote], ["Despesas/Compras", "/comprovantes", ReceiptText], ["Funcionários", "/funcionarios", Users], ["Cadastros", "/cadastros", Settings2],
 ] as const;
 const workNav=[
   ["Painel da obra", "painel", Building2], ["Boletim", "boletim", ClipboardList], ["Medições", "medicoes", FileSpreadsheet], ["Documentos", "documentos", FileText],
