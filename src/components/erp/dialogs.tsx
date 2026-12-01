@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export type DialogField = { name: string; label: string; type?: "text" | "date" | "money"; defaultValue?: string; required?: boolean; placeholder?: string };
+export type DialogField = { name: string; label: string; type?: "text" | "date" | "money" | "file"; defaultValue?: string; required?: boolean; placeholder?: string; accept?: string; onFile?: (file: File | null) => void };
 export type DialogRequest = {
   title: string;
   description?: string;
@@ -62,6 +62,7 @@ export function DialogHost() {
   const submit = () => {
     if (!current) return;
     for (const field of current.fields ?? []) {
+      if (field.type === "file") continue;
       const value = (values[field.name] ?? "").trim();
       if (field.required && !value) { setError(`Preencha: ${field.label}.`); return; }
       if (field.type === "date" && value && !parseDateInput(value)) { setError(`${field.label}: use dd-mm-aaaa.`); return; }
@@ -75,7 +76,7 @@ export function DialogHost() {
         <DialogHeader><DialogTitle>{current.title}</DialogTitle>{current.description && <DialogDescription>{current.description}</DialogDescription>}</DialogHeader>
         {current.details && current.details.length > 0 && <dl className="space-y-1 rounded-md bg-muted p-3 text-sm">{current.details.map((item) => <div key={item.label} className="flex justify-between gap-4"><dt className="text-muted-foreground">{item.label}</dt><dd className="text-right font-medium">{item.value}</dd></div>)}</dl>}
         {(current.fields ?? []).map((field, index) => <label key={field.name} className="block space-y-1 text-xs font-medium text-muted-foreground">{field.label}
-          <Input autoFocus={index === 0} className="font-normal text-foreground" inputMode={field.type === "money" ? "decimal" : undefined} placeholder={field.placeholder ?? (field.type === "date" ? "dd-mm-aaaa" : undefined)} value={values[field.name] ?? ""} onChange={(event) => setValues({ ...values, [field.name]: event.target.value })} />
+          {field.type === "file" ? <Input type="file" className="font-normal text-foreground" accept={field.accept} onChange={(event) => field.onFile?.(event.target.files?.[0] ?? null)} /> : <Input autoFocus={index === 0} className="font-normal text-foreground" inputMode={field.type === "money" ? "decimal" : undefined} placeholder={field.placeholder ?? (field.type === "date" ? "dd-mm-aaaa" : undefined)} value={values[field.name] ?? ""} onChange={(event) => setValues({ ...values, [field.name]: event.target.value })} />}
         </label>)}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <DialogFooter><Button type="button" variant="outline" onClick={() => close(null)}>Cancelar</Button><Button type="submit" variant={current.destructive ? "destructive" : "default"}>{current.confirmLabel ?? "Confirmar"}</Button></DialogFooter>

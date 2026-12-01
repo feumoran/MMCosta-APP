@@ -79,16 +79,38 @@ export function Purchases({ formOnly = false, listOnly = false }: { formOnly?: b
     onSuccess: (done) => { if (!done) return; toast.success("Compra rejeitada."); qc.invalidateQueries({ queryKey: ["compras"] }); qc.invalidateQueries({ queryKey: ["receipts"] }); },
     onError: e => toast.error(e instanceof Error ? e.message : "Não foi possível rejeitar."),
   });
+  const uploadReceipt = async (file: File) => {
+    const path = `${data?.user?.id ?? "compras"}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+    const { error } = await supabase.storage.from("compras").upload(path, file, { contentType: file.type || "application/octet-stream" });
+    if (error) throw error;
+    return path;
+  };
+  const saveReceipt = async (id: string, path: string) => {
+    const { data: rows, error } = await supabase.from("compras").update({ comprovante_pagamento_path: path } as never).eq("id", id).select("id");
+    if (error || !rows?.length) { await supabase.storage.from("compras").remove([path]); throw error ?? new Error("Sem permissão para anexar o comprovante."); }
+  };
+  const attachReceipt = useMutation({
+    mutationFn: async ({ id, file, previous }: { id: string; file: File; previous?: string | null }) => {
+      await saveReceipt(id, await uploadReceipt(file));
+      if (previous) await supabase.storage.from("compras").remove([previous]);
+    },
+    onSuccess: () => { toast.success("Comprovante anexado."); qc.invalidateQueries({ queryKey: ["compras"] }); qc.invalidateQueries({ queryKey: ["receipts"] }); },
+    onError: e => toast.error((e as { message?: string })?.message ?? "Não foi possível anexar o comprovante."),
+  });
   const markPaid = useMutation({
     mutationFn: async (c: { id: string; fornecedor: string; valor: number }) => {
-      const answer = await askFields({ title: "Marcar como paga", details: [{ label: "Fornecedor", value: c.fornecedor }, { label: "Valor da conta", value: brl.format(c.valor) }], fields: [{ name: "data", label: "Data do pagamento", type: "date", defaultValue: today().split("-").reverse().join("-"), required: true }, { name: "valor", label: "Valor pago (R$)", type: "money", defaultValue: String(c.valor).replace(".", ","), required: true }], confirmLabel: "Confirmar pagamento" });
+      let receipt: File | null = null;
+      const answer = await askFields({ title: "Marcar como paga", details: [{ label: "Fornecedor", value: c.fornecedor }, { label: "Valor da conta", value: brl.format(c.valor) }], fields: [{ name: "data", label: "Data do pagamento", type: "date", defaultValue: today().split("-").reverse().join("-"), required: true }, { name: "valor", label: "Valor pago (R$)", type: "money", defaultValue: String(c.valor).replace(".", ","), required: true }, { name: "comprovante", label: "Comprovante de pagamento (opcional)", type: "file", accept: ".pdf,image/*", onFile: f => { receipt = f; } }], confirmLabel: "Confirmar pagamento" });
       if (!answer) return false;
       const dataPagamento = parseDateInput(answer["data"] ?? "");
       const valor = parseMoneyInput(answer["valor"] ?? "");
       if (!dataPagamento) throw new Error("Data inválida. Use dd-mm-aaaa.");
       if (!Number.isFinite(valor) || valor <= 0) throw new Error("Valor inválido.");
+      const file = receipt as File | null;
+      const receiptPath = file ? await uploadReceipt(file) : null;
       const { error } = await supabase.rpc("marcar_compra_paga" as never, { _compra: c.id, _data: dataPagamento, _valor: valor } as never);
-      if (error) throw error;
+      if (error) { if (receiptPath) await supabase.storage.from("compras").remove([receiptPath]); throw error; }
+      if (receiptPath) await saveReceipt(c.id, receiptPath).catch(() => { toast.error("Compra paga, mas o comprovante não foi salvo. Anexe pela coluna Comprovante."); });
       return true;
     },
     onSuccess: (done) => { if (!done) return; toast.success("Compra paga. Lançamento criado no fluxo de caixa."); qc.invalidateQueries({ queryKey: ["compras"] }); qc.invalidateQueries({ queryKey: ["receipts"] }); qc.invalidateQueries({ queryKey: ["cost-centers-details"] }); qc.invalidateQueries({ queryKey: ["extrato"] }); },
@@ -161,14 +183,14 @@ export function Purchases({ formOnly = false, listOnly = false }: { formOnly?: b
 
     {!formOnly && !listOnly && <section>
       <div className="flex items-center justify-between"><div><h2 className="font-display text-xl font-bold">Contas a pagar</h2><p className="text-xs text-muted-foreground">Ordenadas pelo vencimento, do mais próximo ao mais distante.</p></div><div className="flex items-center gap-2"><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="abertas">A pagar (pendentes e aprovadas)</SelectItem><SelectItem value="todas">Todas</SelectItem>{Object.entries(statusLabel).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></div>
-      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1180px] text-sm"><thead className="border-y bg-muted/50 text-left text-[11px] uppercase text-muted-foreground"><tr><th className="px-3 py-3">Vencimento</th><th className="px-3">Descrição</th><th className="px-3">Centro / Obra</th><th className="px-3">Dados do pagamento</th><th className="px-3">Pagamento</th><th className="px-3 text-right">Valor</th><th className="px-3">Status</th><th className="px-3">NF</th><th className="px-3 text-right">Ações</th></tr></thead><tbody>
-        {shown.map(c => <tr key={c.id} className="border-b"><td className="px-3 py-3 font-mono">{dateBR(c.vencimento)}</td><td className="max-w-xs px-3"><span className="block truncate font-medium">{c.fornecedor}</span><span className="block truncate text-xs text-muted-foreground">{c.descricao}{c.justificativa ? ` · Sem NF: ${c.justificativa}` : ""}</span></td><td className="max-w-[200px] px-3 text-xs">{centerOf(c)}</td><td className="max-w-[240px] px-3 text-xs">{c.origem === "comprovante" ? "Reembolso de caixa" : c.tipo_pagamento ?? "—"}</td><td className="px-3 font-mono">{c.data_pagamento ? dateBR(c.data_pagamento) : "—"}</td><td className="px-3 text-right font-mono font-semibold">{brl.format(c.valor)}</td><td className="px-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${statusTone[c.status]}`}>{statusLabel[c.status]}</span></td><td className="px-3">{filesOf(c).length ? <div className="flex flex-wrap gap-1">{filesOf(c).map((p, i) => <span key={p} className="flex"><Button size="icon" variant="ghost" aria-label={`Visualizar anexo ${i + 1}`} onClick={() => openNf(p, fileName(p))}><Eye /></Button><Button size="icon" variant="ghost" aria-label={`Baixar anexo ${i + 1}`} onClick={() => openNf(p, fileName(p), true)}><Download /></Button></span>)}</div> : <span className="text-xs text-muted-foreground">—</span>}</td><td className="px-3 text-right"><div className="flex justify-end gap-1">
+      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1180px] text-sm"><thead className="border-y bg-muted/50 text-left text-[11px] uppercase text-muted-foreground"><tr><th className="px-3 py-3">Vencimento</th><th className="px-3">Descrição</th><th className="px-3">Centro / Obra</th><th className="px-3">Dados do pagamento</th><th className="px-3">Pagamento</th><th className="px-3 text-right">Valor</th><th className="px-3">Status</th><th className="px-3">NF</th><th className="px-3">Comprovante</th><th className="px-3 text-right">Ações</th></tr></thead><tbody>
+        {shown.map(c => <tr key={c.id} className="border-b"><td className="px-3 py-3 font-mono">{dateBR(c.vencimento)}</td><td className="max-w-xs px-3"><span className="block truncate font-medium">{c.fornecedor}</span><span className="block truncate text-xs text-muted-foreground">{c.descricao}{c.justificativa ? ` · Sem NF: ${c.justificativa}` : ""}</span></td><td className="max-w-[200px] px-3 text-xs">{centerOf(c)}</td><td className="max-w-[240px] px-3 text-xs">{c.origem === "comprovante" ? "Reembolso de caixa" : c.tipo_pagamento ?? "—"}</td><td className="px-3 font-mono">{c.data_pagamento ? dateBR(c.data_pagamento) : "—"}</td><td className="px-3 text-right font-mono font-semibold">{brl.format(c.valor)}</td><td className="px-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${statusTone[c.status]}`}>{statusLabel[c.status]}</span></td><td className="px-3">{filesOf(c).length ? <div className="flex flex-wrap gap-1">{filesOf(c).map((p, i) => <span key={p} className="flex"><Button size="icon" variant="ghost" aria-label={`Visualizar anexo ${i + 1}`} onClick={() => openNf(p, fileName(p))}><Eye /></Button><Button size="icon" variant="ghost" aria-label={`Baixar anexo ${i + 1}`} onClick={() => openNf(p, fileName(p), true)}><Download /></Button></span>)}</div> : <span className="text-xs text-muted-foreground">—</span>}</td><td className="px-3">{(() => { const receipt = c.comprovante_pagamento_path; if (c.status !== "paga") return <span className="text-xs text-muted-foreground">—</span>; return <div className="flex items-center gap-1">{receipt && <><Button size="icon" variant="ghost" aria-label="Visualizar comprovante" onClick={() => void openNf(receipt, fileName(receipt))}><Eye /></Button><Button size="icon" variant="ghost" aria-label="Baixar comprovante" onClick={() => void openNf(receipt, fileName(receipt), true)}><Download /></Button></>}{isAdmin && <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"><Paperclip className="size-3.5" />{receipt ? "Trocar" : "Anexar"}<input type="file" accept=".pdf,image/*" className="sr-only" disabled={attachReceipt.isPending} onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) attachReceipt.mutate({ id: c.id, file, previous: receipt }); }} /></label>}</div>; })()}</td><td className="px-3 text-right"><div className="flex justify-end gap-1">
           {isAdmin && c.status === "pendente" && <Button size="sm" variant="ghost" aria-label="Aprovar" onClick={() => approve.mutate(c.id)}><CheckCircle2 /></Button>}
           {isAdmin && c.status === "pendente" && <Button size="sm" variant="ghost" aria-label="Rejeitar" onClick={() => reject.mutate(c)}><XCircle /></Button>}
           {isAdmin && c.status === "aprovada" && <Button size="sm" onClick={() => markPaid.mutate(c)}>Marcar como paga</Button>}
           {isAdmin && (c.status === "pendente" || c.status === "aprovada") && <Button size="sm" variant="ghost" onClick={() => void askConfirm({ title: "Cancelar compra", description: "Esta compra deixará de aparecer entre as contas a pagar.", details: [{ label: "Fornecedor", value: c.fornecedor }, { label: "Vencimento", value: dateBR(c.vencimento) }, { label: "Valor", value: brl.format(c.valor) }], confirmLabel: "Cancelar compra", destructive: true }).then(ok => ok && cancel.mutate(c.id))}>Cancelar</Button>}
         </div></td></tr>)}
-        {shown.length === 0 && <tr><td colSpan={9} className="p-10 text-center text-muted-foreground">Nenhuma conta encontrada.</td></tr>}
+        {shown.length === 0 && <tr><td colSpan={10} className="p-10 text-center text-muted-foreground">Nenhuma conta encontrada.</td></tr>}
       </tbody></table></div>
     </section>}
     <Dialog open={Boolean(preview)} onOpenChange={o => !o && setPreview(null)}><DialogContent className="h-[90vh] max-w-5xl"><DialogHeader><DialogTitle>{preview?.name}</DialogTitle></DialogHeader>{preview?.type === "application/pdf" ? <iframe src={preview.url} title={preview.name} className="h-full w-full" /> : preview && <img src={preview.url} alt={preview.name} className="h-full w-full object-contain" />}</DialogContent></Dialog>

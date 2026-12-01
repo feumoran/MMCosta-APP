@@ -729,6 +729,7 @@ export type Database = {
           aprovada_em: string | null
           aprovada_por: string | null
           categoria: string
+          comprovante_pagamento_path: string | null
           centro_custo_id: string
           created_at: string
           created_by: string | null
@@ -756,6 +757,7 @@ export type Database = {
           anexos_extras?: string[]
           aprovada_em?: string | null
           aprovada_por?: string | null
+          comprovante_pagamento_path?: string | null
           categoria: string
           centro_custo_id: string
           created_at?: string
@@ -785,6 +787,7 @@ export type Database = {
           aprovada_em?: string | null
           aprovada_por?: string | null
           categoria?: string
+          comprovante_pagamento_path?: string | null
           centro_custo_id?: string
           created_at?: string
           created_by?: string | null
